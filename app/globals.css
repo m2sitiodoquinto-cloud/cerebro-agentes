@@ -132,6 +132,9 @@ h1 span { color: #9494a4; font-weight: 500; }
 .agent-info { display: grid; gap: 4px; min-width: 0; }
 .agent-info strong { color: #414153; font-size: 10px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .agent-info span { color: #a0a0ad; font-size: 9px; }
+.agent-provider-picker select, .agent-form select { background: #fff; border: 1px solid #e8e8ee; border-radius: 5px; color: #595969; font-size: 9px; padding: 6px 7px; }
+.agent-provider-picker select:disabled { cursor: not-allowed; opacity: .6; }
+.sr-only { clip: rect(0, 0, 0, 0); clip-path: inset(50%); height: 1px; overflow: hidden; position: absolute; white-space: nowrap; width: 1px; }
 .agent-status { align-items: center; color: #7a9f8c; display: flex; font-size: 8px; gap: 5px; margin-left: auto; white-space: nowrap; }
 .agent-status > span { height: 5px; width: 5px; }
 .icon-button { background: transparent; border: 0; border-radius: 5px; color: #aaaab6; cursor: pointer; font-size: 17px; height: 25px; line-height: 1; margin-left: 2px; width: 25px; }
@@ -201,6 +204,7 @@ h1 span { color: #9494a4; font-weight: 500; }
   .dispatch-bottom .button { width: 100%; }
   .panel-heading { padding: 12px; }
   .agent-list { padding: 2px 12px; }
+  .agent-provider-picker select { max-width: 83px; }
   .panel-footer { padding: 10px 12px; }
   .page-footer { align-items: flex-start; flex-direction: column; gap: 7px; }
 }
