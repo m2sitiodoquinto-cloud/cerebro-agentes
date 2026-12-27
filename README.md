@@ -27,12 +27,12 @@ Adicione a(s) chave(s) do(s) provedor(es) desejado(s) em `.env.local`:
 
 ```dotenv
 ANTHROPIC_API_KEY=sua-chave
-ANTHROPIC_MODEL=claude-sonnet-4-5
+ANTHROPIC_MODEL=claude-sonnet-5-6
 OPENROUTER_API_KEY=sua-chave
-OPENROUTER_MODEL=openai/gpt-4o-mini
+OPENROUTER_MODEL=z-ai/glm-5.3:free
 ```
 
-Cada agente pode usar Claude (Anthropic) ou OpenRouter; a chave do provedor escolhido é necessária para executar a tarefa. `OPENROUTER_MODEL` é opcional e usa `openai/gpt-4o-mini` por padrão. Depois inicie o painel:
+Cada agente pode usar Claude (Anthropic) ou OpenRouter; a chave do provedor escolhido é necessária para executar a tarefa. `ANTHROPIC_MODEL` e `OPENROUTER_MODEL` são opcionais e usam `claude-sonnet-5-6` e `z-ai/glm-5.3:free` por padrão, respectivamente. Depois inicie o painel:
 
 ```bash
 npm run dev

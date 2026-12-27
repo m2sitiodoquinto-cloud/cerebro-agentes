@@ -81,9 +81,9 @@ export async function POST(request: Request) {
         },
         body: JSON.stringify({
           model: isOpenRouter
-            ? process.env.OPENROUTER_MODEL || "openai/gpt-4o-mini"
-            : process.env.ANTHROPIC_MODEL || "claude-sonnet-4-5",
-          max_tokens: 2048,
+            ? process.env.OPENROUTER_MODEL || "z-ai/glm-5.3:free"
+            : process.env.ANTHROPIC_MODEL || "claude-sonnet-5-6",
+          max_tokens: 8000,
           ...(isOpenRouter
             ? {
                 messages: [
@@ -99,7 +99,7 @@ export async function POST(request: Request) {
                 messages: [{ role: "user", content: prompt.trim() }],
               }),
         }),
-        signal: AbortSignal.timeout(60_000),
+        signal: AbortSignal.timeout(180_000),
       },
     );
   } catch (error) {
@@ -137,14 +137,41 @@ export async function POST(request: Request) {
     );
   }
 
+  const truncated = isOpenRouter ? hasOpenRouterTokenLimit(result) : hasAnthropicTokenLimit(result);
   const output = isOpenRouter ? extractOpenRouterText(result) : extractAnthropicText(result);
 
   if (!output) {
+    if (truncated) {
+      const error = `A resposta do ${providerName} foi interrompida pelo limite de tokens e não retornou texto. Tente novamente.`;
+      console.error(error);
+      return NextResponse.json({ error }, { status: 502 });
+    }
+
     console.error(`A API do ${providerName} retornou conteúdo sem texto.`);
     return NextResponse.json({ error: `${providerName} não retornou uma resposta em texto.` }, { status: 502 });
   }
 
-  return NextResponse.json({ output });
+  const finalOutput = truncated
+    ? `${output}\n\n[AVISO: A resposta foi interrompida ao atingir o limite máximo de tokens.]`
+    : output;
+  return NextResponse.json({ output: finalOutput });
+}
+
+function hasAnthropicTokenLimit(result: unknown) {
+  return (
+    typeof result === "object" &&
+    result !== null &&
+    "stop_reason" in result &&
+    result.stop_reason === "max_tokens"
+  );
+}
+
+function hasOpenRouterTokenLimit(result: unknown) {
+  if (typeof result !== "object" || result === null || !("choices" in result) || !Array.isArray(result.choices)) {
+    return false;
+  }
+  const choice = result.choices[0];
+  return typeof choice === "object" && choice !== null && "finish_reason" in choice && choice.finish_reason === "length";
 }
 
 function extractAnthropicText(result: unknown) {
