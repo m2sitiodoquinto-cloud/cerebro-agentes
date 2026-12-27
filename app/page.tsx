@@ -8,7 +8,11 @@ type Agent = {
   name: string;
   specialty: string;
   instructions: string;
+  provider: Provider;
 };
+
+type Provider = "anthropic" | "openrouter";
+type StoredAgent = Omit<Agent, "provider"> & { provider?: Provider };
 
 type Task = {
   id: string;
@@ -30,6 +34,7 @@ const starterAgents: Agent[] = [
     specialty: "Desenvolvimento",
     instructions:
       "Analise a solicitação de desenvolvimento. Proponha uma solução clara, segura e simples. Se houver código, prefira mudanças pequenas e explique os arquivos que seriam alterados.",
+    provider: "anthropic",
   },
   {
     id: "revisor",
@@ -37,10 +42,11 @@ const starterAgents: Agent[] = [
     specialty: "Revisão",
     instructions:
       "Revise a tarefa como um engenheiro experiente. Priorize bugs, riscos de segurança e casos extremos. Seja específico e organize os achados por gravidade.",
+    provider: "anthropic",
   },
 ];
 
-function isAgentList(value: unknown): value is Agent[] {
+function isAgentList(value: unknown): value is StoredAgent[] {
   return (
     Array.isArray(value) &&
     value.every(
@@ -48,9 +54,14 @@ function isAgentList(value: unknown): value is Agent[] {
         typeof agent.id === "string" &&
         typeof agent.name === "string" &&
         typeof agent.specialty === "string" &&
-        typeof agent.instructions === "string",
+        typeof agent.instructions === "string" &&
+        (agent.provider === undefined || agent.provider === "anthropic" || agent.provider === "openrouter"),
     )
   );
+}
+
+function isProvider(value: string): value is Provider {
+  return value === "anthropic" || value === "openrouter";
 }
 
 function isTaskList(value: unknown): value is Task[] {
@@ -87,6 +98,7 @@ export default function Home() {
   const [agentName, setAgentName] = useState("");
   const [agentSpecialty, setAgentSpecialty] = useState("");
   const [agentInstructions, setAgentInstructions] = useState("");
+  const [agentProvider, setAgentProvider] = useState<Provider>("anthropic");
   const [isAddingAgent, setIsAddingAgent] = useState(false);
   const [isRunning, setIsRunning] = useState(false);
   const [isLoaded, setIsLoaded] = useState(false);
@@ -109,8 +121,9 @@ export default function Home() {
         if (savedAgents) {
           const parsed: unknown = JSON.parse(savedAgents);
           if (isAgentList(parsed)) {
-            setAgents(parsed);
-            setSelectedAgentId(parsed[0]?.id ?? "");
+            const restoredAgents = parsed.map((agent) => ({ ...agent, provider: agent.provider ?? "anthropic" }));
+            setAgents(restoredAgents);
+            setSelectedAgentId(restoredAgents[0]?.id ?? "");
           }
         }
         if (savedTasks) {
@@ -163,6 +176,7 @@ export default function Home() {
           agent: {
             name: selectedAgent.name,
             instructions: selectedAgent.instructions,
+            provider: selectedAgent.provider,
           },
           prompt: taskPrompt.trim(),
         }),
@@ -209,13 +223,21 @@ export default function Home() {
       name,
       specialty,
       instructions,
+      provider: agentProvider,
     };
     setAgents((current) => [...current, agent]);
     setSelectedAgentId(agent.id);
     setAgentName("");
     setAgentSpecialty("");
     setAgentInstructions("");
+    setAgentProvider("anthropic");
     setIsAddingAgent(false);
+  }
+
+  function updateAgentProvider(agentId: string, provider: Provider) {
+    setAgents((current) =>
+      current.map((agent) => (agent.id === agentId ? { ...agent, provider } : agent)),
+    );
   }
 
   function removeAgent(agentId: string) {
@@ -250,8 +272,8 @@ export default function Home() {
           <div className="connection-card">
             <span className="connection-dot" />
             <span>
-              <strong>Claude</strong>
-              <small>Provedor de IA</small>
+              <strong>Claude + OpenRouter</strong>
+              <small>Provedores de IA</small>
             </span>
             <span className="connection-state">API</span>
           </div>
@@ -295,12 +317,12 @@ export default function Home() {
             <article className="stat-card">
               <div className="stat-top"><span>Tarefas concluídas</span><span className="stat-icon green">✓</span></div>
               <div className="stat-value">{completedCount}<span className="stat-caption">nesta sessão</span></div>
-              <div className="stat-foot"><span className="stat-trend">↗</span><span>Resultados gerados com Claude</span></div>
+              <div className="stat-foot"><span className="stat-trend">↗</span><span>Resultados gerados com IA</span></div>
             </article>
             <article className="stat-card stat-card-accent">
               <div className="stat-top"><span>Modelo conectado</span><span className="stat-icon amber">✳</span></div>
-              <div className="model-name">Claude <span>Sonnet</span></div>
-              <div className="stat-foot"><span className="connection-dot" /><span>Seguro via servidor</span></div>
+              <div className="model-name">Claude <span>+ OpenRouter</span></div>
+              <div className="stat-foot"><span className="connection-dot" /><span>Escolha por agente</span></div>
             </article>
           </section>
 
@@ -316,7 +338,7 @@ export default function Home() {
                   <span className="dispatch-icon">✳</span>
                   <div><strong>Nova tarefa</strong><small>Seu agente trabalhará com as instruções configuradas.</small></div>
                 </div>
-                <span className="dispatch-badge"><span /> CLAUDE API</span>
+                <span className="dispatch-badge"><span /> {selectedAgent?.provider === "openrouter" ? "OPENROUTER API" : "CLAUDE API"}</span>
               </div>
               <label className="field-label" htmlFor="task-prompt">O que você precisa?</label>
               <textarea
@@ -347,7 +369,7 @@ export default function Home() {
                 </button>
               </div>
               {formError && <div className="notice notice-error" role="alert">{formError}</div>}
-              {isRunning && <p className="running-note" role="status">O agente está processando seu pedido com Claude...</p>}
+              {isRunning && <p className="running-note" role="status">O agente está processando seu pedido com {selectedAgent?.provider === "openrouter" ? "OpenRouter" : "Claude"}...</p>}
             </form>
           </section>
 
@@ -365,6 +387,17 @@ export default function Home() {
                   <label>Nome<input value={agentName} onChange={(event) => setAgentName(event.target.value)} placeholder="Ex.: Analista de testes" maxLength={80} required /></label>
                   <label>Especialidade<input value={agentSpecialty} onChange={(event) => setAgentSpecialty(event.target.value)} placeholder="Ex.: Qualidade" maxLength={80} required /></label>
                   <label>Instruções<textarea value={agentInstructions} onChange={(event) => setAgentInstructions(event.target.value)} placeholder="Descreva como este agente deve trabalhar..." maxLength={6000} rows={3} required /></label>
+                  <label>IA
+                    <select
+                      value={agentProvider}
+                      onChange={(event) => {
+                        if (isProvider(event.target.value)) setAgentProvider(event.target.value);
+                      }}
+                    >
+                      <option value="anthropic">Claude (Anthropic)</option>
+                      <option value="openrouter">OpenRouter</option>
+                    </select>
+                  </label>
                   <button className="button button-primary button-full" type="submit">Salvar agente</button>
                 </form>
               )}
@@ -375,12 +408,26 @@ export default function Home() {
                   <article className="agent-row" key={agent.id}>
                     <div className={`agent-avatar agent-color-${index % 4}`}>{agent.name.slice(0, 1).toUpperCase()}</div>
                     <div className="agent-info"><strong>{agent.name}</strong><span>{agent.specialty}</span></div>
+                    <label className="agent-provider-picker">
+                      <span className="sr-only">IA de {agent.name}</span>
+                      <select
+                        aria-label={`IA de ${agent.name}`}
+                        value={agent.provider}
+                        disabled={isRunning}
+                        onChange={(event) => {
+                          if (isProvider(event.target.value)) updateAgentProvider(agent.id, event.target.value);
+                        }}
+                      >
+                        <option value="anthropic">Claude</option>
+                        <option value="openrouter">OpenRouter</option>
+                      </select>
+                    </label>
                     <span className="agent-status"><span /> Pronto</span>
                     <button className="icon-button" type="button" onClick={() => removeAgent(agent.id)} aria-label={`Remover ${agent.name}`} title="Remover agente">×</button>
                   </article>
                 ))}
               </div>
-              <div className="panel-footer"><span className="info-icon">i</span> Agentes são perfis de instruções enviados à Claude.</div>
+              <div className="panel-footer"><span className="info-icon">i</span> Agentes usam o provedor de IA selecionado.</div>
             </section>
 
             <section className="panel task-panel" id="tarefas">
